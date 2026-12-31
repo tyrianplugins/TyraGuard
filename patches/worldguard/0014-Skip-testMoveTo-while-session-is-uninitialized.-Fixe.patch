@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maddy Miller <git@madelinemiller.dev>
+Date: Wed, 4 Nov 2026 23:19:30 +1000
+Subject: [PATCH] Skip testMoveTo while session is uninitialized. Fixes #2325
+
+(cherry picked from commit 63e206713bf459c3bf7d48809adebed9d2a67d41)
+---
+ .../src/main/java/com/sk89q/worldguard/session/Session.java | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java b/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
+index 3fc21bcc..aabfde73 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
+@@ -227,6 +227,12 @@ public Location testMoveTo(LocalPlayer player, Location to, MoveType moveType) {
+      */
+     @Nullable
+     public Location testMoveTo(LocalPlayer player, Location to, MoveType moveType, boolean forced) {
++        if (lastValid == null) {
++            // If lastValid is null, the session has not yet been initialized. This shouldn't happen, but theoretically
++            // can due to Bukkit event orderings.
++            return null;
++        }
++
+         RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+ 
+         if (!forced && needRefresh.getAndSet(false)) {
+-- 
+2.43.0
+

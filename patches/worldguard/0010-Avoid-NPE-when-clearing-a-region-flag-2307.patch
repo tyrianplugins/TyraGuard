@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: HPnetwork <136156956+HP-network@users.noreply.github.com>
+Date: Fri, 16 Oct 2026 07:33:07 -0400
+Subject: [PATCH] Avoid NPE when clearing a region flag (#2307)
+
+* Fix region flag clear feedback
+
+* Use unset feedback when state flag parsing returns null
+
+(cherry picked from commit fdbdb91816e2bd138855acca0be827901c8501b4)
+---
+ .../com/sk89q/worldguard/commands/region/RegionCommands.java | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/region/RegionCommands.java b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/region/RegionCommands.java
+index 51eda7f0..b212a542 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/region/RegionCommands.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/region/RegionCommands.java
+@@ -597,11 +597,14 @@ public void flag(CommandContext args, Actor sender) throws CommandException {
+         if (value != null) {
+             // Set the flag if [value] was given even if [-g group] was given as well
+             try {
+-                value = setFlag(existing, foundFlag, sender, value).toString();
++                Object parsedValue = setFlag(existing, foundFlag, sender, value);
++                value = parsedValue == null ? null : parsedValue.toString();
+             } catch (InvalidFlagFormat e) {
+                 throw new CommandException(e.getMessage());
+             }
++        }
+ 
++        if (value != null) {
+             if (!args.hasFlag('h')) {
+                 sender.print("Region flag " + foundFlag.getName() + " set on '" + regionId + "' to '" + value + "'.");
+             }
+-- 
+2.43.0
+

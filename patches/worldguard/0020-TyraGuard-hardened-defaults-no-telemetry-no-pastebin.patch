@@ -1,0 +1,410 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tyrian Plugins <tyrianplugins@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 15:05:39 +0100
+Subject: [PATCH] TyraGuard: hardened defaults, no telemetry, no pastebin
+ upload, no slay/stack
+
+---
+ worldguard-bukkit/build.gradle.kts            |  3 -
+ .../bukkit/BukkitConfigurationManager.java    |  2 -
+ .../bukkit/BukkitWorldConfiguration.java      | 40 ++++++------
+ .../worldguard/bukkit/WorldGuardPlugin.java   | 61 -------------------
+ .../worldguard/commands/GeneralCommands.java  | 51 ----------------
+ .../commands/WorldGuardCommands.java          | 23 +------
+ .../config/YamlConfigurationManager.java      |  2 +-
+ 7 files changed, 24 insertions(+), 158 deletions(-)
+
+diff --git a/worldguard-bukkit/build.gradle.kts b/worldguard-bukkit/build.gradle.kts
+index efa607c5..e07cd3d8 100644
+--- a/worldguard-bukkit/build.gradle.kts
++++ b/worldguard-bukkit/build.gradle.kts
+@@ -22,7 +22,6 @@ dependencies {
+     }
+ 
+     "implementation"(libs.paperLib)
+-    "implementation"(libs.bstats.bukkit)
+ }
+ 
+ tasks.named<Copy>("processResources") {
+@@ -36,10 +35,8 @@ tasks.named<Copy>("processResources") {
+ tasks.named<ShadowJar>("shadowJar") {
+     dependencies {
+         include(dependency(":worldguard-core"))
+-        include(dependency("org.bstats:"))
+         include(dependency("io.papermc:paperlib"))
+ 
+-        relocate("org.bstats", "com.sk89q.worldguard.bukkit.bstats")
+         relocate("io.papermc.lib", "com.sk89q.worldguard.bukkit.paperlib")
+     }
+ }
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitConfigurationManager.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitConfigurationManager.java
+index 4817d4f6..3cb5ec4d 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitConfigurationManager.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitConfigurationManager.java
+@@ -37,7 +37,6 @@ public class BukkitConfigurationManager extends YamlConfigurationManager {
+     @Unreported private ConcurrentMap<String, BukkitWorldConfiguration> worlds = new ConcurrentHashMap<>();
+ 
+     private boolean hasCommandBookGodMode;
+-    boolean extraStats;
+ 
+     /**
+      * Construct the object.
+@@ -56,7 +55,6 @@ public Collection<BukkitWorldConfiguration> getWorldConfigs() {
+     @Override
+     public void load() {
+         super.load();
+-        this.extraStats = getConfig().getBoolean("custom-metrics-charts", true);
+ 
+         if (deopOnJoin && !PaperLib.isPaper()) {
+             log.warning("security.deop-everyone-on-join is unavailable on Spigot due to platform limitation, and will have no effect on this server. If you depend on this feature, please try Paper instead.");
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
+index 0120477d..1b14682a 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
+@@ -158,7 +158,7 @@ public void loadConfiguration() {
+         usePaperEntityOrigin = getBoolean("regions.use-paper-entity-origin", false);
+ 
+         itemDurability = getBoolean("protection.item-durability", true);
+-        removeInfiniteStacks = getBoolean("protection.remove-infinite-stacks", false);
++        removeInfiniteStacks = getBoolean("protection.remove-infinite-stacks", true);
+         disableExpDrops = getBoolean("protection.disable-xp-orb-drops", false);
+ 
+         needParentSave |= removeProperty("protection.disable-obsidian-generators");
+@@ -197,36 +197,36 @@ public void loadConfiguration() {
+         preventWaterDamage = new HashSet<>(convertLegacyBlocks(getStringList("physics.disable-water-damage-blocks", null)));
+ 
+         blockTNTExplosions = getBoolean("ignition.block-tnt", false);
+-        blockTNTBlockDamage = getBoolean("ignition.block-tnt-block-damage", false);
++        blockTNTBlockDamage = getBoolean("ignition.block-tnt-block-damage", true);
+         blockLighter = getBoolean("ignition.block-lighter", false);
+ 
+-        preventLavaFire = getBoolean("fire.disable-lava-fire-spread", false);
+-        disableFireSpread = getBoolean("fire.disable-all-fire-spread", false);
++        preventLavaFire = getBoolean("fire.disable-lava-fire-spread", true);
++        disableFireSpread = getBoolean("fire.disable-all-fire-spread", true);
+         disableFireSpreadBlocks = new HashSet<>(convertLegacyBlocks(getStringList("fire.disable-fire-spread-blocks", null)));
+         allowedLavaSpreadOver = new HashSet<>(convertLegacyBlocks(getStringList("fire.lava-spread-blocks", null)));
+ 
+         blockCreeperExplosions = getBoolean("mobs.block-creeper-explosions", false);
+-        blockCreeperBlockDamage = getBoolean("mobs.block-creeper-block-damage", false);
++        blockCreeperBlockDamage = getBoolean("mobs.block-creeper-block-damage", true);
+         blockWitherExplosions = getBoolean("mobs.block-wither-explosions", false);
+-        blockWitherBlockDamage = getBoolean("mobs.block-wither-block-damage", false);
++        blockWitherBlockDamage = getBoolean("mobs.block-wither-block-damage", true);
+         blockWitherSkullExplosions = getBoolean("mobs.block-wither-skull-explosions", false);
+-        blockWitherSkullBlockDamage = getBoolean("mobs.block-wither-skull-block-damage", false);
+-        blockEnderDragonBlockDamage = getBoolean("mobs.block-enderdragon-block-damage", false);
++        blockWitherSkullBlockDamage = getBoolean("mobs.block-wither-skull-block-damage", true);
++        blockEnderDragonBlockDamage = getBoolean("mobs.block-enderdragon-block-damage", true);
+         blockEnderDragonPortalCreation = getBoolean("mobs.block-enderdragon-portal-creation", false);
+         blockFireballExplosions = getBoolean("mobs.block-fireball-explosions", false);
+-        blockFireballBlockDamage = getBoolean("mobs.block-fireball-block-damage", false);
++        blockFireballBlockDamage = getBoolean("mobs.block-fireball-block-damage", true);
+         blockWindChargeExplosions = getBoolean("mobs.block-windcharge-explosions", false);
+         antiWolfDumbness = getBoolean("mobs.anti-wolf-dumbness", false);
+         allowTamedSpawns = getBoolean("mobs.allow-tamed-spawns", true);
+-        disableEndermanGriefing = getBoolean("mobs.disable-enderman-griefing", false);
++        disableEndermanGriefing = getBoolean("mobs.disable-enderman-griefing", true);
+         disableSnowmanTrails = getBoolean("mobs.disable-snowman-trails", false);
+-        blockEntityPaintingDestroy = getBoolean("mobs.block-painting-destroy", false);
+-        blockEntityItemFrameDestroy = getBoolean("mobs.block-item-frame-destroy", false);
+-        blockEntityArmorStandDestroy = getBoolean("mobs.block-armor-stand-destroy", false);
++        blockEntityPaintingDestroy = getBoolean("mobs.block-painting-destroy", true);
++        blockEntityItemFrameDestroy = getBoolean("mobs.block-item-frame-destroy", true);
++        blockEntityArmorStandDestroy = getBoolean("mobs.block-armor-stand-destroy", true);
+         blockPluginSpawning = getBoolean("mobs.block-plugin-spawning", true);
+         blockGroundSlimes = getBoolean("mobs.block-above-ground-slimes", false);
+         blockOtherExplosions = getBoolean("mobs.block-other-explosions", false);
+-        blockZombieDoorDestruction = getBoolean("mobs.block-zombie-door-destruction", false);
++        blockZombieDoorDestruction = getBoolean("mobs.block-zombie-door-destruction", true);
+         blockEntityVehicleEntry = getBoolean("mobs.block-vehicle-entry", false);
+ 
+         disableFallDamage = getBoolean("player-damage.disable-fall-damage", false);
+@@ -252,16 +252,16 @@ public void loadConfiguration() {
+             needParentSave |= removeProperty("chest-protection");
+         }
+ 
+-        disableCreatureCropTrampling = getBoolean("crops.disable-creature-trampling", false);
+-        disablePlayerCropTrampling = getBoolean("crops.disable-player-trampling", false);
++        disableCreatureCropTrampling = getBoolean("crops.disable-creature-trampling", true);
++        disablePlayerCropTrampling = getBoolean("crops.disable-player-trampling", true);
+ 
+-        disableCreatureTurtleEggTrampling = getBoolean("turtle-egg.disable-creature-trampling", false);
++        disableCreatureTurtleEggTrampling = getBoolean("turtle-egg.disable-creature-trampling", true);
+         disablePlayerTurtleEggTrampling = getBoolean("turtle-egg.disable-player-trampling", false);
+-        disableCreatureSnifferEggTrampling = getBoolean("sniffer-egg.disable-creature-trampling", false);
++        disableCreatureSnifferEggTrampling = getBoolean("sniffer-egg.disable-creature-trampling", true);
+         disablePlayerSnifferEggTrampling = getBoolean("sniffer-egg.disable-player-trampling", false);
+ 
+         disallowedLightningBlocks = new HashSet<>(convertLegacyBlocks(getStringList("weather.prevent-lightning-strike-blocks", null)));
+-        preventLightningFire = getBoolean("weather.disable-lightning-strike-fire", false);
++        preventLightningFire = getBoolean("weather.disable-lightning-strike-fire", true);
+         disableThunder = getBoolean("weather.disable-thunderstorm", false);
+         disableWeather = getBoolean("weather.disable-weather", false);
+         disablePigZap = getBoolean("weather.disable-pig-zombification", false);
+@@ -297,7 +297,7 @@ public void loadConfiguration() {
+         fakePlayerBuildOverride = getBoolean("regions.fake-player-build-override", true);
+         explosionFlagCancellation = getBoolean("regions.explosion-flags-block-entity-damage", true);
+         highFreqFlags = getBoolean("regions.high-frequency-flags", false);
+-        checkLiquidFlow = getBoolean("regions.protect-against-liquid-flow", false);
++        checkLiquidFlow = getBoolean("regions.protect-against-liquid-flow", true);
+         regionWand = convertLegacyItem(getString("regions.wand", ItemTypes.LEATHER.getId()));
+         maxClaimVolume = getInt("regions.max-claim-volume", 30000);
+         claimOnlyInsideExistingRegions = getBoolean("regions.claim-only-inside-existing-regions", false);
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/WorldGuardPlugin.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/WorldGuardPlugin.java
+index 9229d1db..9ac4e481 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/WorldGuardPlugin.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/WorldGuardPlugin.java
+@@ -37,7 +37,6 @@
+ import com.sk89q.worldedit.util.concurrency.LazyReference;
+ import com.sk89q.worldguard.LocalPlayer;
+ import com.sk89q.worldguard.WorldGuard;
+-import com.sk89q.worldguard.blacklist.Blacklist;
+ import com.sk89q.worldguard.bukkit.event.player.ProcessPlayerEvent;
+ import com.sk89q.worldguard.bukkit.listener.BlacklistListener;
+ import com.sk89q.worldguard.bukkit.listener.BlockedPotionsListener;
+@@ -68,20 +67,11 @@
+ import com.sk89q.worldguard.commands.ProtectionCommands;
+ import com.sk89q.worldguard.commands.ToggleCommands;
+ import com.sk89q.worldguard.protection.flags.Flag;
+-import com.sk89q.worldguard.protection.flags.Flags;
+ import com.sk89q.worldguard.protection.flags.registry.SimpleFlagRegistry;
+-import com.sk89q.worldguard.protection.managers.RegionManager;
+-import com.sk89q.worldguard.protection.managers.storage.RegionDriver;
+-import com.sk89q.worldguard.protection.managers.storage.file.DirectoryYamlDriver;
+-import com.sk89q.worldguard.protection.managers.storage.sql.SQLDriver;
+ import com.sk89q.worldguard.protection.regions.ProtectedRegion;
+ import com.sk89q.worldguard.util.logging.RecordMessagePrefixer;
+ import io.papermc.lib.PaperLib;
+ import io.papermc.paper.ServerBuildInfo;
+-import org.bstats.bukkit.Metrics;
+-import org.bstats.charts.DrilldownPie;
+-import org.bstats.charts.SimplePie;
+-import org.bstats.charts.SingleLineChart;
+ import org.bukkit.Bukkit;
+ import org.bukkit.ChatColor;
+ import org.bukkit.OfflinePlayer;
+@@ -97,8 +87,6 @@
+ import java.io.FileOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
+-import java.util.HashMap;
+-import java.util.Map;
+ import java.util.function.Consumer;
+ import java.util.logging.Level;
+ import java.util.logging.Logger;
+@@ -114,8 +102,6 @@ public class WorldGuardPlugin extends JavaPlugin {
+     private final CommandsManager<Actor> commands;
+     private PlayerMoveListener playerMoveListener;
+ 
+-    private static final int BSTATS_PLUGIN_ID = 3283;
+-
+     /**
+      * Construct objects. Actual loading occurs when the plugin is enabled, so
+      * this merely instantiates the objects.
+@@ -240,53 +226,6 @@ public void accept(Object ignored) {
+         }
+ 
+         ((SimpleFlagRegistry) WorldGuard.getInstance().getFlagRegistry()).setInitialized(true);
+-
+-        // Enable metrics
+-        final Metrics metrics = new Metrics(this, BSTATS_PLUGIN_ID); // bStats plugin id
+-        if (platform.getGlobalStateManager().extraStats) {
+-            setupCustomCharts(metrics);
+-        }
+-    }
+-
+-    private void setupCustomCharts(Metrics metrics) {
+-        metrics.addCustomChart(new SingleLineChart("region_count", () ->
+-                platform.getRegionContainer().getLoaded().stream().mapToInt(RegionManager::size).sum()));
+-        metrics.addCustomChart(new SimplePie("region_driver", () -> {
+-            RegionDriver driver = platform.getGlobalStateManager().selectedRegionStoreDriver;
+-            return driver instanceof DirectoryYamlDriver ? "yaml" : driver instanceof SQLDriver ? "sql" : "unknown";
+-        }));
+-        metrics.addCustomChart(new DrilldownPie("blacklist", () -> {
+-            int empty = 0;
+-            Map<String, Integer> blacklistMap = new HashMap<>();
+-            Map<String, Integer> whitelistMap = new HashMap<>();
+-            for (BukkitWorldConfiguration worldConfig : platform.getGlobalStateManager().getWorldConfigs()) {
+-                Blacklist blacklist = worldConfig.getBlacklist();
+-                if (blacklist != null && !blacklist.isEmpty()) {
+-                    Map<String, Integer> target = blacklist.isWhitelist() ? whitelistMap : blacklistMap;
+-                    int floor = ((blacklist.getItemCount() - 1) / 10) * 10;
+-                    String range = floor >= 100 ? "101+" : (floor + 1) + " - " + (floor + 10);
+-                    target.merge(range, 1, Integer::sum);
+-                } else {
+-                    empty++;
+-                }
+-            }
+-            Map<String, Map<String, Integer>> blacklistCounts = new HashMap<>();
+-            Map<String, Integer> emptyMap = new HashMap<>();
+-            emptyMap.put("empty", empty);
+-            blacklistCounts.put("empty", emptyMap);
+-            blacklistCounts.put("blacklist", blacklistMap);
+-            blacklistCounts.put("whitelist", whitelistMap);
+-            return blacklistCounts;
+-        }));
+-        metrics.addCustomChart(new SimplePie("chest_protection", () ->
+-                "" + platform.getGlobalStateManager().getWorldConfigs().stream().anyMatch(cfg -> cfg.signChestProtection)));
+-        metrics.addCustomChart(new SimplePie("build_permissions", () ->
+-                "" + platform.getGlobalStateManager().getWorldConfigs().stream().anyMatch(cfg -> cfg.buildPermissions)));
+-
+-        metrics.addCustomChart(new SimplePie("custom_flags", () ->
+-                "" + (WorldGuard.getInstance().getFlagRegistry().size() > Flags.INBUILT_FLAGS.size())));
+-        metrics.addCustomChart(new SimplePie("custom_handlers", () ->
+-                "" + (WorldGuard.getInstance().getPlatform().getSessionManager().customHandlersRegistered())));
+     }
+ 
+     @Override
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/GeneralCommands.java b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/GeneralCommands.java
+index 61aa037c..7d399b03 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/GeneralCommands.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/GeneralCommands.java
+@@ -19,7 +19,6 @@
+ 
+ package com.sk89q.worldguard.commands;
+ 
+-import com.google.common.collect.Lists;
+ import com.sk89q.minecraft.util.commands.Command;
+ import com.sk89q.minecraft.util.commands.CommandContext;
+ import com.sk89q.minecraft.util.commands.CommandException;
+@@ -171,46 +170,6 @@ public void heal(CommandContext args, Actor sender) throws CommandException, Aut
+         }
+     }
+     
+-    @Command(aliases = {"slay"}, usage = "[player]", desc = "Slay a player", flags = "s", max = 1)
+-    public void slay(CommandContext args, Actor sender) throws CommandException, AuthorizationException {
+-        
+-        Iterable<? extends LocalPlayer> targets = Lists.newArrayList();
+-        boolean included = false;
+-        
+-        // Detect arguments based on the number of arguments provided
+-        if (args.argsLength() == 0) {
+-            targets = worldGuard.getPlatform().getMatcher().matchPlayers(worldGuard.checkPlayer(sender));
+-            
+-            // Check permissions!
+-            sender.checkPermission("worldguard.slay");
+-        } else if (args.argsLength() == 1) {            
+-            targets = worldGuard.getPlatform().getMatcher().matchPlayers(sender, args.getString(0));
+-            
+-            // Check permissions!
+-            sender.checkPermission("worldguard.slay.other");
+-        }
+-
+-        for (LocalPlayer player : targets) {
+-            player.setHealth(0);
+-            
+-            // Tell the user
+-            if (player.equals(sender)) {
+-                player.print("Slain!");
+-                
+-                // Keep track of this
+-                included = true;
+-            } else if (!args.hasFlag('s')) {
+-                player.print("Slain by " + sender.getDisplayName() + ".");
+-                
+-            }
+-        }
+-        
+-        // The player didn't receive any items, then we need to send the
+-        // user a message so s/he know that something is indeed working
+-        if (!included) {
+-            sender.print("Players slain.");
+-        }
+-    }
+     
+     @Command(aliases = {"locate"}, usage = "[player]", desc = "Locate a player", max = 1)
+     @CommandPermissions({"worldguard.locate"})
+@@ -229,14 +188,4 @@ public void locate(CommandContext args, Actor sender) throws CommandException {
+         }
+     }
+     
+-    @SuppressWarnings("removal")
+-    @Command(aliases = {"stack", ";"}, usage = "", desc = "Stack items", max = 0)
+-    @CommandPermissions({"worldguard.stack"})
+-    public void stack(CommandContext args, Actor sender) throws CommandException {
+-        LocalPlayer player = worldGuard.checkPlayer(sender);
+-
+-        WorldGuard.getInstance().getPlatform().stackPlayerInventory(player);
+-
+-        player.print("Items compacted into stacks!");
+-    }
+ }
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/WorldGuardCommands.java b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/WorldGuardCommands.java
+index 511e8fc1..8c23a99e 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/commands/WorldGuardCommands.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/commands/WorldGuardCommands.java
+@@ -37,7 +37,6 @@
+ import com.sk89q.worldedit.util.formatting.text.TextComponent;
+ import com.sk89q.worldedit.util.formatting.text.event.ClickEvent;
+ import com.sk89q.worldedit.util.formatting.text.format.TextColor;
+-import com.sk89q.worldedit.util.paste.ActorCallbackPaste;
+ import com.sk89q.worldedit.util.report.ReportList;
+ import com.sk89q.worldedit.util.report.SystemInfoReport;
+ import com.sk89q.worldedit.util.task.FutureForwardingTask;
+@@ -124,7 +123,7 @@ public void reload(CommandContext args, Actor sender) throws CommandException {
+         }
+     }
+     
+-    @Command(aliases = {"report"}, desc = "Writes a report on WorldGuard", flags = "p", max = 0)
++    @Command(aliases = {"report"}, desc = "Writes a report on WorldGuard", max = 0)
+     @CommandPermissions({"worldguard.report"})
+     public void report(CommandContext args, final Actor sender) throws CommandException, AuthorizationException {
+         ReportList report = new ReportList("Report");
+@@ -143,28 +142,15 @@ public void report(CommandContext args, final Actor sender) throws CommandExcept
+         } catch (IOException e) {
+             throw new CommandException("Failed to write report: " + e.getMessage());
+         }
+-        
+-        if (args.hasFlag('p')) {
+-            sender.checkPermission("worldguard.report.pastebin");
+-            ActorCallbackPaste.pastebin(worldGuard.getSupervisor(), sender, result, "WorldGuard report: %s.report");
+-        }
+     }
+ 
+-    @Command(aliases = {"profile"}, usage = "[-p] [-i <interval>] [-t <thread filter>] [<minutes>]",
++    @Command(aliases = {"profile"}, usage = "[-i <interval>] [-t <thread filter>] [<minutes>]",
+             desc = "Profile the CPU usage of the server", min = 0, max = 1,
+-            flags = "t:i:p")
++            flags = "t:i:")
+     @CommandPermissions("worldguard.profile")
+     public void profile(final CommandContext args, final Actor sender) throws CommandException, AuthorizationException {
+         Predicate<ThreadInfo> threadFilter;
+         String threadName = args.getFlag('t');
+-        final boolean pastebin;
+-
+-        if (args.hasFlag('p')) {
+-            sender.checkPermission("worldguard.report.pastebin");
+-            pastebin = true;
+-        } else {
+-            pastebin = false;
+-        }
+ 
+         if (threadName == null) {
+             threadFilter = new ThreadIdFilter(Thread.currentThread().getId());
+@@ -239,9 +225,6 @@ public void onSuccess(Sampler result) {
+                     sender.printError("Failed to write CPU profiling data: " + e.getMessage());
+                 }
+ 
+-                if (pastebin) {
+-                    ActorCallbackPaste.pastebin(worldGuard.getSupervisor(), sender, output, "Profile result: %s.profile");
+-                }
+             }
+ 
+             @Override
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/config/YamlConfigurationManager.java b/worldguard-core/src/main/java/com/sk89q/worldguard/config/YamlConfigurationManager.java
+index 27a1525f..b116d48f 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/config/YamlConfigurationManager.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/config/YamlConfigurationManager.java
+@@ -71,7 +71,7 @@ public void load() {
+         disablePermissionCache = config.getBoolean("disable-permission-cache", false);
+ 
+         deopOnJoin = config.getBoolean("security.deop-everyone-on-join", false);
+-        blockInGameOp = config.getBoolean("security.block-in-game-op-command", false);
++        blockInGameOp = config.getBoolean("security.block-in-game-op-command", true);
+ 
+         Map<String, String> keys = new HashMap<>();
+         Object hostKeysRaw = config.getProperty("host-keys");
+-- 
+2.43.0
+

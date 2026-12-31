@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Brokkonaut <hannos17@gmx.de>
+Date: Fri, 18 Sep 2026 13:18:27 +0200
+Subject: [PATCH] Fix lock flag restoration after session reinitialization
+ (#2304)
+
+(cherry picked from commit 0aeb9d8d547f1b975d6f579ee7ce2be56aa0a563)
+---
+ .../bukkit/session/BukkitSessionManager.java        | 13 +++++++++----
+ .../java/com/sk89q/worldguard/session/Session.java  |  3 ++-
+ .../sk89q/worldguard/session/SessionManager.java    |  8 ++++----
+ 3 files changed, 15 insertions(+), 9 deletions(-)
+
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/session/BukkitSessionManager.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/session/BukkitSessionManager.java
+index 2e64fb73..7a98e04b 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/session/BukkitSessionManager.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/session/BukkitSessionManager.java
+@@ -43,8 +43,8 @@
+ public class BukkitSessionManager extends AbstractSessionManager implements Runnable, Listener {
+ 
+     /**
+-     * Re-initialize handlers and clear "last position," "last state," etc.
+-     * information for all players.
++     * Restore handler-managed state, re-initialize handlers, and clear
++     * "last position," "last state," etc. information for all players.
+      */
+     @Override
+     @SuppressWarnings({"rawtypes", "unchecked"})
+@@ -72,9 +72,14 @@ public void accept(Object ignored) {
+ 
+     @EventHandler
+     public void onPlayerProcess(ProcessPlayerEvent event) {
+-        // Pre-load a session
++        // Create a new session or re-initialize a cached one.
+         LocalPlayer player = WorldGuardPlugin.inst().wrapPlayer(event.getPlayer());
+-        get(player).initialize(player);
++        Session session = getIfPresent(player);
++        if (session == null) {
++            get(player); // this also initializes the new session
++        } else {
++            session.resetState(player); // old sessions need explicit re-initialization 
++        }
+     }
+ 
+     @Override
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java b/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
+index f52f00cc..fe42bbaa 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/session/Session.java
+@@ -161,11 +161,12 @@ public void tick(LocalPlayer player) {
+     }
+ 
+     /**
+-     * Re-initialize the session.
++     * Restore handler-managed state and then re-initialize the session.
+      *
+      * @param player The player
+      */
+     public void resetState(LocalPlayer player) {
++        uninitialize(player);
+         initialize(player);
+         needRefresh.set(true);
+     }
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/session/SessionManager.java b/worldguard-core/src/main/java/com/sk89q/worldguard/session/SessionManager.java
+index fce2bf34..cf0b1ad4 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/session/SessionManager.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/session/SessionManager.java
+@@ -41,14 +41,14 @@ public interface SessionManager {
+     boolean hasBypass(LocalPlayer player, World world);
+ 
+     /**
+-     * Re-initialize handlers and clear "last position," "last state," etc.
+-     * information for all players.
++     * Restore handler-managed state, re-initialize handlers, and clear
++     * "last position," "last state," etc. information for all players.
+      */
+     void resetAllStates();
+ 
+     /**
+-     * Re-initialize handlers and clear "last position," "last state," etc.
+-     * information.
++     * Restore handler-managed state, re-initialize handlers, and clear
++     * "last position," "last state," etc. information.
+      *
+      * @param player The player
+      */
+-- 
+2.43.0
+

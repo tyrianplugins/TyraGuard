@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Almost <68785377+Almost10@users.noreply.github.com>
+Date: Mon, 2 Nov 2026 15:01:47 +0500
+Subject: [PATCH] Add the explosion trigger player as the cause when creeper's
+ prime for explosion (#2322)
+
+* Keep creeper target as cause after the target dies
+
+* Track creeper target on explosion prime instead of target event
+
+Move the tracking to an ExplosionPrimeEvent handler in
+WorldGuardEntityListener, as requested in review. The existing creeper
+cleanup in onEntityExplode clears it.
+
+* Move creeper target tracking into existing explosion prime handler
+
+(cherry picked from commit 5c0c7b4781a24c12bd57c1565b40ce7b6033a6b9)
+---
+ .../worldguard/bukkit/listener/WorldGuardEntityListener.java   | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardEntityListener.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardEntityListener.java
+index ccb10fec..58f25951 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardEntityListener.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardEntityListener.java
+@@ -615,6 +615,9 @@ public void onExplosionPrime(ExplosionPrimeEvent event) {
+                 event.setCancelled(true);
+                 return;
+             }
++            if (ent instanceof Creeper creeper && creeper.getTarget() instanceof Player player) {
++                Cause.trackParentCause(creeper, player);
++            }
+         } else if (event.getEntityType() == EntityType.TNT
+                 || event.getEntityType() == EntityType.TNT_MINECART) {
+             if (wcfg.blockTNTExplosions) {
+-- 
+2.43.0
+

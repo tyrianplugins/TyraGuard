@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: byPixelTV <lcbg.pixel@gmail.com>
+Date: Mon, 2 Nov 2026 15:29:19 +0100
+Subject: [PATCH] Fix cross-region block access and replaced block checks
+ (#2321)
+
+(cherry picked from commit 90acadb2354e10a90e840516da2020a5d59fe650)
+---
+ .../src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java | 3 ++-
+ .../worldguard/bukkit/listener/EventAbstractionListener.java   | 2 +-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
+index 071fc772..a8d6da41 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
+@@ -178,7 +178,8 @@ public Entity getFirstNonPlayerEntity() {
+     @Nullable
+     public Block getFirstBlock() {
+         for (Object object : causes) {
+-            if (object instanceof Block b) {
++            if (object instanceof Block b && (!WorldGuardPlugin.inst().isFolia()
++                    || Bukkit.isOwnedByCurrentRegion(b.getLocation()))) {
+                 return b;
+             }
+         }
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
+index e6d0db01..a9dddd72 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
+@@ -242,7 +242,7 @@ public void onBlockPlace(BlockPlaceEvent event) {
+         BlockState previousState = event.getBlockReplacedState();
+ 
+         // Some blocks, like tall grass and fire, get replaced
+-        if (previousState.getType() != Material.AIR && previousState.getType() != event.getBlockReplacedState().getType()) {
++        if (previousState.getType() != Material.AIR && previousState.getType() != event.getBlockPlaced().getType()) {
+             Events.fireToCancel(event, new BreakBlockEvent(event, create(event.getPlayer()), previousState.getLocation(), previousState.getType()));
+         }
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CatTeaA <135555687+CatTeaA@users.noreply.github.com>
+Date: Fri, 16 Oct 2026 07:55:21 +0800
+Subject: [PATCH] Fix PlayerBucketEmptyEvent to use correct position check
+ (#2313)
+
+* Fix PlayerBucketEmptyEvent to use correct position check
+
+* Considering that cauldrons trigger PlayerBucketEmptyEvent
+
+(cherry picked from commit 96d18c4efc6618a1229bb4636bb57dabf7d9bcdc)
+---
+ .../listener/EventAbstractionListener.java       |  9 +++++++--
+ .../sk89q/worldguard/bukkit/util/Materials.java  | 16 ++++++++++++++++
+ 2 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
+index d91114a5..e6d0db01 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/EventAbstractionListener.java
+@@ -667,8 +667,13 @@ public void onPlayerBucketEmpty(PlayerBucketEmptyEvent event) {
+         Player player = event.getPlayer();
+         Block blockClicked = event.getBlockClicked();
+         Block blockAffected;
+-
+-        if (blockClicked.getBlockData() instanceof Waterlogged) {
++        boolean canPlaceInside = false;
++        // Can be placed inside blocks only when not sneaking
++        if (!player.isSneaking()) {
++            canPlaceInside = (event.getBucket() != Material.LAVA_BUCKET && blockClicked.getBlockData() instanceof Waterlogged)
++                    || (Materials.isCauldron(blockClicked.getType()) && Materials.isCauldronBucketType(event.getBucket()));
++        }
++        if (canPlaceInside) {
+             blockAffected = blockClicked;
+         } else {
+             blockAffected = blockClicked.getRelative(event.getBlockFace());
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/util/Materials.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/util/Materials.java
+index eaa862a5..5033aaab 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/util/Materials.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/util/Materials.java
+@@ -1090,6 +1090,7 @@ public static Material getBucketBlockMaterial(Material type) {
+         return switch (type) {
+             case LAVA_BUCKET -> Material.LAVA;
+             case WATER_BUCKET -> Material.WATER;
++            case POWDER_SNOW_BUCKET -> Material.POWDER_SNOW;
+             default -> Material.WATER;
+         };
+     }
+@@ -1615,4 +1616,19 @@ public static boolean isAmethystGrowth(Material mat) {
+     public static boolean isSculkGrowth(Material mat) {
+         return mat == Material.SCULK || mat == Material.SCULK_VEIN;
+     }
++
++    public static boolean isCauldron(Material mat) {
++        return switch (mat) {
++            case CAULDRON, LAVA_CAULDRON, POWDER_SNOW_CAULDRON, WATER_CAULDRON -> true;
++            default -> false;
++        };
++    }
++
++    // Other buckets containing mobs cannot be placed inside cauldrons
++    public static boolean isCauldronBucketType(Material mat) {
++        return switch (mat) {
++            case WATER_BUCKET, LAVA_BUCKET, POWDER_SNOW_BUCKET -> true;
++            default -> false;
++        };
++    }
+ }
+-- 
+2.43.0
+

@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maddy Miller <git@madelinemiller.dev>
+Date: Thu, 5 Nov 2026 20:37:06 +1000
+Subject: [PATCH] Swap asMap usages of caches in the session manager to work
+ around potential issues. Closes #2330
+
+(cherry picked from commit 494f500e21c326fab71948e9a8f9aacecc3925f3)
+---
+ .../worldguard/session/AbstractSessionManager.java | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/session/AbstractSessionManager.java b/worldguard-core/src/main/java/com/sk89q/worldguard/session/AbstractSessionManager.java
+index 628f923f..5b1525d6 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/session/AbstractSessionManager.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/session/AbstractSessionManager.java
+@@ -142,7 +142,13 @@ public boolean hasBypass(LocalPlayer player, World world) {
+         }
+ 
+         var bypassCacheKey = new BypassCacheKey(world.getName(), player.getUniqueId());
+-        return bypassCache.asMap().computeIfAbsent(bypassCacheKey, (_) -> BYPASS_PERMISSION_TEST.test(world, player));
++        Boolean bypass = bypassCache.getIfPresent(bypassCacheKey);
++        if (bypass == null) {
++            bypass = BYPASS_PERMISSION_TEST.test(world, player);
++            bypassCache.put(bypassCacheKey, bypass);
++        }
++
++        return bypass;
+     }
+ 
+     @Override
+@@ -171,7 +177,11 @@ private Session getIfPresentInternal(LocalPlayer player) {
+ 
+     @Override
+     public Session get(LocalPlayer player) {
+-        Session session = sessions.asMap().computeIfAbsent(player.getUniqueId(), (_) -> new Session(this));
++        Session session = sessions.getIfPresent(player.getUniqueId());
++        if (session == null) {
++            session = new Session(this);
++            sessions.put(player.getUniqueId(), session);
++        }
+         session.ensureInitialized(player, this::initializeSession);
+         return session;
+     }
+-- 
+2.43.0
+

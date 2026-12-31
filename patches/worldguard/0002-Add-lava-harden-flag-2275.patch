@@ -1,0 +1,134 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TomyLobo <tomylobo@nurfuerspam.de>
+Date: Sun, 12 Jul 2026 05:49:11 +0200
+Subject: [PATCH] Add lava-harden flag (#2275)
+
+* Rename type to newType and extract oldType variable
+
+* Add lava-harden flag
+
+This covers the forming of cobblestone, stone, obsidian and basalt.
+
+(cherry picked from commit da6bfb3b95473f724137d4818bf9e92c98db12d0)
+---
+ CHANGELOG.md                                  |  4 ++++
+ .../bukkit/BukkitWorldConfiguration.java      |  1 +
+ .../listener/WorldGuardBlockListener.java     | 22 +++++++++++++++----
+ .../worldguard/config/WorldConfiguration.java |  1 +
+ .../worldguard/protection/flags/Flags.java    |  1 +
+ 5 files changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 4b8e86e6..b9bd1517 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,9 @@
+ # Changelog
+ 
++## 7.0.18
++
++* Add lava-harden flag for cobblestone/stone/obsidian/basalt forming
++
+ ## 7.0.17
+ 
+ * Fix cocoa not being treated as a crop in relevant flags
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
+index 08ffd0b6..0120477d 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/BukkitWorldConfiguration.java
+@@ -286,6 +286,7 @@ public void loadConfiguration() {
+         disableSoilMoistureChange = getBoolean("dynamics.disable-soil-moisture-change", false);
+         disableCoralBlockFade = getBoolean("dynamics.disable-coral-block-fade", false);
+         disableCopperBlockFade = getBoolean("dynamics.disable-copper-block-fade", false);
++        disableLavaHarden = getBoolean("dynamics.disable-lava-harden", false);
+         allowedSnowFallOver = new HashSet<>(convertLegacyBlocks(getStringList("dynamics.snow-fall-blocks", null)));
+ 
+         useRegions = getBoolean("regions.enable", true);
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardBlockListener.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardBlockListener.java
+index a9dd5866..83e1c1f3 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardBlockListener.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/listener/WorldGuardBlockListener.java
+@@ -478,7 +478,8 @@ public void onBlockForm(BlockFormEvent event) {
+ 
+         WorldConfiguration wcfg = getWorldConfig(event.getBlock().getWorld());
+ 
+-        Material type = event.getNewState().getType();
++        Material oldType = event.getBlock().getType();
++        Material newType = event.getNewState().getType();
+ 
+         if (event instanceof EntityBlockFormEvent) {
+             if (((EntityBlockFormEvent) event).getEntity() instanceof Snowman) {
+@@ -490,7 +491,7 @@ public void onBlockForm(BlockFormEvent event) {
+             return;
+         }
+ 
+-        if (type == Material.ICE) {
++        if (newType == Material.ICE) {
+             if (wcfg.disableIceFormation) {
+                 event.setCancelled(true);
+                 return;
+@@ -502,7 +503,7 @@ public void onBlockForm(BlockFormEvent event) {
+             }
+         }
+ 
+-        if (type == Material.SNOW) {
++        if (newType == Material.SNOW) {
+             if (wcfg.disableSnowFormation) {
+                 event.setCancelled(true);
+                 return;
+@@ -522,7 +523,7 @@ public void onBlockForm(BlockFormEvent event) {
+             }
+         }
+ 
+-        if (Materials.isUnwaxedCopper(event.getBlock().getType())) {
++        if (Materials.isUnwaxedCopper(oldType)) {
+             if (wcfg.disableCopperBlockFade) {
+                 event.setCancelled(true);
+                 return;
+@@ -533,6 +534,19 @@ public void onBlockForm(BlockFormEvent event) {
+                 return;
+             }
+         }
++
++        if (oldType == Material.LAVA && !Materials.isLiquid(newType)) {
++            if (wcfg.disableLavaHarden) {
++                event.setCancelled(true);
++                return;
++            }
++
++            if (wcfg.useRegions && !StateFlag.test(WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery()
++                .queryState(BukkitAdapter.adapt(event.getBlock().getLocation()), (RegionAssociable) null, Flags.LAVA_HARDEN))) {
++                event.setCancelled(true);
++                return;
++            }
++        }
+     }
+ 
+     /*
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/config/WorldConfiguration.java b/worldguard-core/src/main/java/com/sk89q/worldguard/config/WorldConfiguration.java
+index c98f23c6..e042cf4a 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/config/WorldConfiguration.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/config/WorldConfiguration.java
+@@ -170,6 +170,7 @@ public abstract class WorldConfiguration {
+     public boolean disableSoilMoistureChange;
+     public boolean disableCoralBlockFade;
+     public boolean disableCopperBlockFade;
++    public boolean disableLavaHarden;
+     public Set<String> allowedSnowFallOver;
+     public boolean regionInvinciblityRemovesMobs;
+     public boolean regionCancelEmptyChatEvents;
+diff --git a/worldguard-core/src/main/java/com/sk89q/worldguard/protection/flags/Flags.java b/worldguard-core/src/main/java/com/sk89q/worldguard/protection/flags/Flags.java
+index 3aacacd9..9fbc863f 100644
+--- a/worldguard-core/src/main/java/com/sk89q/worldguard/protection/flags/Flags.java
++++ b/worldguard-core/src/main/java/com/sk89q/worldguard/protection/flags/Flags.java
+@@ -131,6 +131,7 @@ public final class Flags {
+     public static final StateFlag WATER_FLOW = register(new StateFlag("water-flow", true));
+     public static final StateFlag LAVA_FLOW = register(new StateFlag("lava-flow", true));
+     public static final StateFlag MOISTURE_CHANGE = register(new StateFlag("moisture-change", true));
++    public static final StateFlag LAVA_HARDEN = register(new StateFlag("lava-harden", true));
+ 
+     public static final RegistryFlag<WeatherType> WEATHER_LOCK = register(new RegistryFlag<>("weather-lock", WeatherType.REGISTRY));
+     public static final StringFlag TIME_LOCK = register(new StringFlag("time-lock"));
+-- 
+2.43.0
+

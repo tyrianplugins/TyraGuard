@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: BaiChuan <mbaicc335@163.com>
+Date: Fri, 16 Oct 2026 18:52:49 +0800
+Subject: [PATCH] Guard Folia creature cause expansion by region ownership
+ (#2312)
+
+(cherry picked from commit a670fc70f995b11b0ff0acd580235b75600f4d85)
+---
+ .../java/com/sk89q/worldguard/bukkit/cause/Cause.java  | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
+index 84f0c3f6..071fc772 100644
+--- a/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
++++ b/worldguard-bukkit/src/main/java/com/sk89q/worldguard/bukkit/cause/Cause.java
+@@ -330,10 +330,16 @@ private void addAll(@Nullable Object... element) {
+                     }
+                 } else if (o instanceof Creeper c) {
+                     indirect = true;
+-                    addAll(c.getTarget(), c.getIgniter());
++                    if (!WorldGuardPlugin.inst().isFolia()
++                            || Bukkit.isOwnedByCurrentRegion(c)) {
++                        addAll(c.getTarget(), c.getIgniter());
++                    }
+                 } else if (o instanceof Creature c) {
+                     indirect = true;
+-                    addAll(c.getTarget());
++                    if (!WorldGuardPlugin.inst().isFolia()
++                            || Bukkit.isOwnedByCurrentRegion(c)) {
++                        addAll(c.getTarget());
++                    }
+                 } else if (o instanceof BlockProjectileSource) {
+                     addAll(((BlockProjectileSource) o).getBlock());
+                 } else if (o instanceof LightningStrike && PaperLib.isPaper() &&
+-- 
+2.43.0
+
