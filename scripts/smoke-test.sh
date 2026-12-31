@@ -20,7 +20,7 @@ for _ in $(seq 180); do grep -q 'Done (' server.log && break; kill -0 $pid || br
 fail() { echo "SMOKE TEST FAILED: $1"; tail -150 server.log; exit 1; }
 grep -q 'Done (' server.log || fail "server did not start"
 
-gone="brush superpickaxe cs butcher remove removenear removeabove replacenear forestgen delchunks slay stack"
+gone="//regen //fill //drain //calc //fast brush superpickaxe cs butcher remove removenear removeabove replacenear forestgen delchunks slay stack"
 for c in $gone; do echo "$c" >&3; sleep 0.3; done
 sleep 2
 expected=$(wc -w <<< "$gone")
@@ -29,9 +29,9 @@ actual=$(grep -c 'Unknown or incomplete command\|Unknown command' server.log || 
 echo "worldedit version" >&3; echo "wg version" >&3; echo "rg list -w world" >&3
 sleep 3
 
-# a real edit through the 1.21.11 adapter, then undo
+# a real edit through the 1.21.11 adapter, then undo (the console strips one leading slash)
 echo "forceload add 0 0" >&3; sleep 1
-for c in "/world world" "/pos1 0,100,0" "/pos2 3,103,3" "/set diamond_block"; do echo "$c" >&3; sleep 1; done
+for c in "//world world" "//pos1 0,100,0" "//pos2 3,103,3" "//set diamond_block"; do echo "$c" >&3; sleep 1; done
 sleep 4
 echo "execute if block 0 100 0 minecraft:diamond_block if block 3 103 3 minecraft:diamond_block run say EDIT_OK" >&3; sleep 1
 echo "undo" >&3; sleep 4
