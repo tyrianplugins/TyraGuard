@@ -1,30 +1,30 @@
 # TyraEdit + TyraGuard
 
-Megerősített FastAsyncWorldEdit és WorldGuard Minecraft 1.21.11-hez (Paper, Purpur, Tyrian; Java 21).
+Hardened FastAsyncWorldEdit and WorldGuard for Minecraft 1.21.11 (Paper, Purpur, Tyrian; Java 21).
 
-A repó nem tartalmazza a teljes upstream forrást, csak a rögzített verziókra kerülő patcheket:
+This repository does not carry the full upstream sources, only the patches applied to pinned versions:
 
-| | Alap | Patchek |
+| | Base | Patches |
 |---|---|---|
 | TyraEdit | FastAsyncWorldEdit 2.16.3 | `patches/fawe` |
-| TyraGuard | WorldGuard 7.0.17 + 19 későbbi javítás | `patches/worldguard` |
+| TyraGuard | WorldGuard 7.0.17 + 19 later fixes | `patches/worldguard` |
 
-A pluginok belső neve (`FastAsyncWorldEdit`, `WorldGuard`) és az API csomagnevei nem változtak, így a rájuk épülő pluginok megtalálják őket. Az eltávolított osztályokat (brush, tool, CraftScript) használó pluginok viszont nem fognak működni.
+The internal plugin names (`FastAsyncWorldEdit`, `WorldGuard`) and the API packages are unchanged, so plugins that depend on them still find them. Plugins that use the removed classes (brushes, tools, CraftScript) will not work.
 
-## Build
+## Building
 
 ```
-scripts/prepare.sh     # források letöltése és patchelése
-scripts/build.sh       # dist/ mappába kerülnek a jarok (JDK 25 és 21 kell)
-scripts/smoke-test.sh  # valódi Paper szerveren elindítja mindkettőt
+scripts/prepare.sh     # download the upstream sources and apply the patches
+scripts/build.sh       # build both jars into dist/ (needs JDK 25 and 21)
+scripts/smoke-test.sh  # start both plugins on a real Paper server
 ```
 
-A GitHub Actions minden pushnál ugyanezt futtatja, és csak akkor ad ki release-t, ha a szerverteszt is átment.
+GitHub Actions runs the same steps on every push and only publishes a release if the server test passes.
 
-## Telepítés
+## Installing
 
-1. Állítsd le a szervert, és ments a `plugins/FastAsyncWorldEdit` és a `plugins/WorldGuard` mappáról.
-2. Töröld a régi FAWE/WorldEdit és WorldGuard jart, és tedd be a két újat.
-3. **A meglévő configokat a plugin nem írja felül.** Az új alapértékekhez nevezd át a régi `config.yml` és `worldedit-config.yml` fájlt, a WorldGuardnál pedig a `config.yml`-t és a világonkénti `worlds/<világ>/config.yml` fájlokat. A `regions.yml` fájlokhoz ne nyúlj, azokban vannak a régióid.
+1. Stop the server and back up `plugins/FastAsyncWorldEdit` and `plugins/WorldGuard`.
+2. Delete the old FAWE/WorldEdit and WorldGuard jars and add the two new ones.
+3. **Existing configs are not overwritten.** To get the new defaults, rename your old `config.yml` and `worldedit-config.yml` (FAWE), and `config.yml` and `worlds/<world>/config.yml` (WorldGuard). Leave the `regions.yml` files alone: they hold your regions.
 
-A változások listája: [CHANGES.md](CHANGES.md). Licenc: GPLv3 (FAWE) és LGPLv3 (WorldGuard), lásd a `LICENSE-*` fájlokat.
+See [CHANGES.md](CHANGES.md) for the full list of changes. Licences: GPLv3 (FAWE) and LGPLv3 (WorldGuard), see the `LICENSE-*` files.
